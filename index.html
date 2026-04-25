@@ -1,0 +1,1832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EdgeTrader Pro — Futures Trading Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --gold:#D4A847;--gold-light:#F0C84A;--gold-dim:#6b5010;
+  --bg:#080808;--bg2:#0f0f0f;--bg3:#161616;--bg4:#1e1e1e;
+  --border:rgba(255,255,255,0.06);--border-bright:rgba(212,168,71,0.35);
+  --text:#e2ddd6;--text-dim:#5a5550;--text-mid:#8a8278;
+  --green:#26d07c;--red:#f04f4f;--blue:#4d9ef5;--purple:#a78bfa;--amber:#D4A847;
+  --sidebar:52px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;overflow:hidden;}
+
+/* ── LAYOUT ── */
+.app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:var(--sidebar) 1fr;height:100vh;overflow:hidden;}
+.topbar{grid-column:1/-1;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;height:46px;z-index:200;}
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:2px;z-index:100;}
+.content{overflow-y:auto;background:var(--bg);position:relative;}
+
+/* ── TOPBAR ── */
+.tb-logo{width:var(--sidebar);display:flex;align-items:center;justify-content:center;border-right:1px solid var(--border);height:100%;flex-shrink:0;}
+.tb-logo-icon{width:22px;height:22px;background:linear-gradient(135deg,var(--gold-dim),var(--gold));border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;}
+.tb-ticker-bar{display:flex;align-items:center;gap:6px;padding:0 16px;border-right:1px solid var(--border);height:100%;}
+.tb-price{font-family:'DM Mono',monospace;font-size:14px;font-weight:500;color:var(--text);}
+.tb-chg{font-family:'DM Mono',monospace;font-size:11px;}
+.tb-label{font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;}
+.tb-divider{width:1px;height:20px;background:var(--border);flex-shrink:0;}
+.tb-mkt-item{display:flex;align-items:center;gap:8px;padding:0 12px;}
+.tb-actions{margin-left:auto;display:flex;align-items:center;gap:6px;padding-right:14px;}
+.tb-ticker-switch{display:flex;align-items:center;gap:4px;padding:0 12px;border-right:1px solid var(--border);height:100%;overflow-x:auto;}
+.tb-ticker-switch::-webkit-scrollbar{height:0;}
+.tick-btn{font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:4px;cursor:pointer;border:.5px solid var(--border);color:var(--text-dim);background:transparent;white-space:nowrap;transition:all .15s;letter-spacing:.05em;}
+.tick-btn:hover{border-color:var(--border-bright);color:var(--gold);}
+.tick-btn.active{background:rgba(212,168,71,.12);border-color:var(--gold);color:var(--gold);font-weight:600;}
+.custom-inp{font-family:'DM Mono',monospace;font-size:10px;background:var(--bg3);border:.5px solid var(--border);border-radius:4px;color:var(--text);padding:4px 8px;width:100px;outline:none;}
+.custom-inp:focus{border-color:var(--border-bright);}
+.go-btn{font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:4px;cursor:pointer;border:.5px solid var(--border-bright);color:var(--gold);background:transparent;}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── SIDEBAR ── */
+.nav-btn{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;background:transparent;color:var(--text-dim);transition:all .15s;position:relative;}
+.nav-btn:hover{background:var(--bg3);color:var(--text);}
+.nav-btn.active{background:rgba(212,168,71,.12);color:var(--gold);}
+.nav-btn svg{width:17px;height:17px;}
+.nav-tip{position:absolute;left:46px;background:#1e1e1e;border:1px solid var(--border);border-radius:5px;padding:4px 8px;font-size:11px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;z-index:999;}
+.nav-btn:hover .nav-tip{opacity:1;}
+.nav-spacer{flex:1;}
+
+/* ── PAGES ── */
+.page{display:none;min-height:calc(100vh - 46px);}
+.page.active{display:block;}
+.page-inner{padding:20px 22px;max-width:1400px;}
+
+/* ── CARDS ── */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+.card-header{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.card-title{font-size:11px;font-weight:500;color:var(--text-mid);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:6px;}
+.card-body{padding:14px 16px;}
+
+/* ── STAT TILES ── */
+.stat-tile{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 14px;}
+.stat-label{font-family:'DM Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin-bottom:5px;}
+.stat-val{font-family:'DM Mono',monospace;font-size:18px;font-weight:500;}
+.stat-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:3px;}
+.stat-badge{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600;display:inline-block;margin-top:4px;}
+
+/* ── GRID HELPERS ── */
+.g2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.g5{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;}
+.gap-col{display:grid;gap:12px;}
+
+/* ── TABS ── */
+.tab-bar{display:flex;gap:2px;padding:0 16px;border-bottom:1px solid var(--border);background:var(--bg2);}
+.tab{font-size:11px;font-weight:500;padding:10px 14px;cursor:pointer;color:var(--text-dim);border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap;}
+.tab:hover{color:var(--text);}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold);}
+.tab-content{display:none;padding:18px 20px;}
+.tab-content.active{display:block;}
+
+/* ── CHECKLIST ── */
+.cl-item{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s;user-select:none;}
+.cl-item:last-child{border-bottom:none;}
+.cl-item:hover{background:rgba(255,255,255,.02);}
+.cl-box{width:18px;height:18px;border:1.5px solid var(--text-dim);border-radius:4px;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.cl-box.checked{background:var(--green);border-color:var(--green);}
+.cl-check{opacity:0;transition:opacity .15s;}
+.cl-check.show{opacity:1;}
+.cl-text{font-size:13px;color:var(--text);line-height:1.4;flex:1;}
+.cl-text.done{color:var(--text-dim);text-decoration:line-through;}
+.cl-note{font-size:11px;color:var(--text-dim);margin-top:2px;font-family:'DM Mono',monospace;}
+.cl-tag{font-family:'DM Mono',monospace;font-size:9px;padding:2px 7px;border-radius:3px;font-weight:600;flex-shrink:0;margin-top:2px;letter-spacing:.04em;text-transform:uppercase;}
+.tag-r{background:rgba(240,79,79,.1);color:var(--red);border:.5px solid rgba(240,79,79,.2);}
+.tag-g{background:rgba(38,208,124,.1);color:var(--green);border:.5px solid rgba(38,208,124,.2);}
+.tag-b{background:rgba(77,158,245,.1);color:var(--blue);border:.5px solid rgba(77,158,245,.2);}
+.tag-a{background:rgba(212,168,71,.1);color:var(--amber);border:.5px solid rgba(212,168,71,.2);}
+.tag-p{background:rgba(167,139,250,.1);color:var(--purple);border:.5px solid rgba(167,139,250,.2);}
+
+/* ── STEP HEADERS ── */
+.step-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg3);border-bottom:1px solid var(--border);}
+.step-num{font-family:'DM Mono',monospace;font-size:10px;padding:2px 8px;border-radius:3px;font-weight:600;letter-spacing:.06em;}
+
+/* ── INPUTS ── */
+.inp{font-family:'DM Mono',monospace;font-size:13px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 10px;width:100%;outline:none;transition:border-color .2s;}
+.inp:focus{border-color:var(--border-bright);}
+.inp::placeholder{color:var(--text-dim);}
+.select{font-family:'DM Mono',monospace;font-size:12px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 8px;width:100%;outline:none;cursor:pointer;}
+.label{font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;}
+
+/* ── BUTTONS ── */
+.btn-gold{background:var(--gold);color:#1a1200;font-family:'DM Mono',monospace;font-size:11px;font-weight:700;padding:8px 16px;border:none;border-radius:6px;cursor:pointer;transition:opacity .2s;}
+.btn-gold:hover{opacity:.85;}
+.btn-ghost{background:transparent;border:1px solid var(--border-bright);border-radius:6px;color:var(--gold);font-family:'DM Mono',monospace;font-size:11px;padding:7px 14px;cursor:pointer;transition:background .2s;}
+.btn-ghost:hover{background:rgba(212,168,71,.08);}
+
+/* ── JOURNAL ── */
+.trade-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:.5px solid var(--border);font-size:12px;flex-wrap:wrap;}
+.trade-row:last-child{border-bottom:none;}
+
+/* ── PROGRESS ── */
+.prog-bar{height:3px;background:var(--bg4);border-radius:2px;overflow:hidden;margin-top:6px;}
+.prog-fill{height:3px;background:linear-gradient(90deg,var(--gold-dim),var(--gold-light));border-radius:2px;transition:width .4s;}
+
+/* ── LEVEL BAR ── */
+.level-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:.5px solid var(--border);}
+.level-row:last-child{border-bottom:none;}
+
+/* ── SROW ── */
+.srow{display:flex;justify-content:space-between;align-items:center;padding:4px 4px;border-bottom:.5px solid var(--border);font-family:'DM Mono',monospace;font-size:11px;}
+.srow:last-child{border-bottom:none;}
+.bwrap{flex:1;height:5px;background:var(--bg4);border-radius:3px;margin:0 8px;overflow:hidden;}
+.bfill{height:5px;border-radius:3px;}
+
+/* ── CONFLUENCE ── */
+.cf-label{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;padding:5px 0;}
+.cf-label input{width:14px;height:14px;cursor:pointer;accent-color:var(--gold);}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:2px;}
+
+/* ── RESPONSIVE ── */
+@media(max-width:768px){
+  :root{--sidebar:0px;}
+  .sidebar{display:none;}
+  .tb-ticker-switch{max-width:200px;}
+  .page-inner{padding:12px;}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+<!-- ════════════════════════════════════════════════════
+     TOPBAR
+════════════════════════════════════════════════════ -->
+<div class="topbar">
+  <div class="tb-logo">
+    <div class="tb-logo-icon">ET</div>
+  </div>
+
+  <!-- Live prices strip -->
+  <div class="tb-ticker-bar" style="gap:20px;">
+    <div class="tb-mkt-item" style="padding:0;">
+      <div>
+        <div class="tb-label" id="tb-main-label">GC GOLD</div>
+        <div style="display:flex;align-items:baseline;gap:6px;">
+          <div class="tb-price" id="tb-main-price">--</div>
+          <div class="tb-chg" id="tb-main-chg">--</div>
+        </div>
+      </div>
+    </div>
+    <div class="tb-divider"></div>
+    <div class="tb-mkt-item" style="padding:0;">
+      <div>
+        <div class="tb-label">DXY</div>
+        <div style="display:flex;align-items:baseline;gap:6px;">
+          <div class="tb-price" id="tb-dxy-price" style="font-size:13px;">--</div>
+          <div class="tb-chg" id="tb-dxy-chg" style="font-size:10px;">--</div>
+        </div>
+      </div>
+    </div>
+    <div class="tb-divider"></div>
+    <div style="display:flex;align-items:center;gap:5px;">
+      <div class="live-dot"></div>
+      <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);" id="tb-updated">Loading...</span>
+    </div>
+  </div>
+
+  <!-- Ticker switcher -->
+  <div class="tb-ticker-switch">
+    <button class="tick-btn active" id="tbtn-gc"   onclick="switchTicker('GC=F','OANDA:XAUUSD','GLD','GC GOLD','gc')">GC</button>
+    <button class="tick-btn"        id="tbtn-si"   onclick="switchTicker('SI=F','COMEX:SI1!','SLV','SI SILVER','si')">SI</button>
+    <button class="tick-btn"        id="tbtn-cl"   onclick="switchTicker('CL=F','NYMEX:CL1!','USO','CL CRUDE','cl')">CL</button>
+    <button class="tick-btn"        id="tbtn-es"   onclick="switchTicker('ES=F','CME:ES1!','SPY','ES S&P','es')">ES</button>
+    <button class="tick-btn"        id="tbtn-nq"   onclick="switchTicker('NQ=F','CME:NQ1!','QQQ','NQ NASDAQ','nq')">NQ</button>
+    <button class="tick-btn"        id="tbtn-gld"  onclick="switchTicker('GLD','AMEX:GLD','GLD','GLD ETF','gld')">GLD</button>
+    <button class="tick-btn"        id="tbtn-spy"  onclick="switchTicker('SPY','AMEX:SPY','SPY','SPY ETF','spy')">SPY</button>
+    <button class="tick-btn"        id="tbtn-aapl" onclick="switchTicker('AAPL','NASDAQ:AAPL','AAPL','AAPL','aapl')">AAPL</button>
+    <input class="custom-inp" id="custom-ticker" placeholder="Ticker..." onkeydown="if(event.key==='Enter')applyCustom()">
+    <button class="go-btn" onclick="applyCustom()">GO</button>
+  </div>
+
+  <div class="tb-actions">
+    <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);" id="tb-date"></span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════════════════ -->
+<div class="sidebar">
+  <div class="nav-btn active" onclick="showPage('dashboard')" id="nav-dashboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    <span class="nav-tip">Dashboard</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('chart')" id="nav-chart">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    <span class="nav-tip">Chart</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('options')" id="nav-options">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+    <span class="nav-tip">Options Flow</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('checklist')" id="nav-checklist">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <span class="nav-tip">Pre-Trade Checklist</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('journal')" id="nav-journal">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span class="nav-tip">Trade Journal</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('risk')" id="nav-risk">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span class="nav-tip">Risk Calculator</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('broker')" id="nav-broker" style="position:relative;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
+    <span class="nav-tip">Broker Connect</span>
+    <span id="broker-dot" style="display:none;position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);"></span>
+  </div>
+  <div class="nav-spacer"></div>
+  <div class="nav-btn" onclick="showPage('settings')" id="nav-settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <span class="nav-tip">Settings</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════
+     CONTENT AREA
+════════════════════════════════════════════════════ -->
+<div class="content">
+
+<!-- ── PAGE: DASHBOARD ── -->
+<div class="page active" id="page-dashboard">
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:14px;max-width:1400px;">
+
+    <!-- Row 1: Key stats -->
+    <div class="g5">
+      <div class="stat-tile" style="border-left:3px solid var(--gold);">
+        <div class="stat-label" id="dash-ticker-label">GC — Gold Futures</div>
+        <div class="stat-val" id="dash-price" style="color:var(--gold);font-size:22px;">--</div>
+        <div class="stat-sub" id="dash-chg">--</div>
+        <div class="stat-sub" id="dash-range" style="margin-top:2px;">--</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-label">Put/Call Ratio</div>
+        <div class="stat-val" id="dash-pcr" style="font-size:22px;">--</div>
+        <div id="dash-pcr-badge"></div>
+        <div class="stat-sub" id="dash-pcr-sub">Loading...</div>
+      </div>
+      <div class="stat-tile" style="border-left:3px solid var(--blue);">
+        <div class="stat-label">Call Wall (resistance)</div>
+        <div class="stat-val" id="dash-cwall" style="color:var(--blue);font-size:22px;">--</div>
+        <div class="stat-sub" id="dash-cwall-oi">--</div>
+      </div>
+      <div class="stat-tile" style="border-left:3px solid var(--red);">
+        <div class="stat-label">Put Wall (support)</div>
+        <div class="stat-val" id="dash-pwall" style="color:var(--red);font-size:22px;">--</div>
+        <div class="stat-sub" id="dash-pwall-oi">--</div>
+      </div>
+      <div class="stat-tile" style="border-left:3px solid var(--amber);">
+        <div class="stat-label">Max Pain</div>
+        <div class="stat-val" id="dash-maxpain" style="color:var(--amber);font-size:22px;">--</div>
+        <div class="stat-sub" id="dash-expiry">-- · <span id="dash-dte">--</span></div>
+      </div>
+    </div>
+
+    <!-- Row 2: Chart + Options levels -->
+    <div style="display:grid;grid-template-columns:1fr 300px;gap:14px;">
+
+      <!-- Chart -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <div class="live-dot"></div>
+            <span id="chart-title">GC — Gold Futures</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="tick-btn" id="intv-15" onclick="setInterval('15',this)" style="padding:3px 8px;font-size:9px;background:rgba(212,168,71,.1);color:var(--gold);border-color:var(--gold);">15M</button>
+            <button class="tick-btn" id="intv-30" onclick="setInterval('30',this)" style="padding:3px 8px;font-size:9px;">30M</button>
+            <button class="tick-btn" id="intv-60" onclick="setInterval('60',this)" style="padding:3px 8px;font-size:9px;">1H</button>
+            <button class="tick-btn" id="intv-D"  onclick="setInterval('D',this)"  style="padding:3px 8px;font-size:9px;">1D</button>
+          </div>
+        </div>
+        <div id="tv-chart" style="height:340px;"></div>
+        <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+        <script>
+          var tvWidget = null;
+          var tvSymbol = 'OANDA:XAUUSD';
+          var tvInterval = '15';
+          function buildTV(sym, intv) {
+            var c = document.getElementById('tv-chart');
+            if(c) c.innerHTML='';
+            tvWidget = new TradingView.widget({
+              container_id:'tv-chart',symbol:sym||tvSymbol,interval:intv||tvInterval,
+              timezone:'America/New_York',theme:'dark',style:'1',locale:'en',
+              toolbar_bg:'#0f0f0f',enable_publishing:false,hide_top_toolbar:false,
+              save_image:false,backgroundColor:'#0f0f0f',gridColor:'rgba(255,255,255,0.03)',
+              width:'100%',height:340,studies:['RSI@tv-basicstudies','Volume@tv-basicstudies']
+            });
+          }
+          function setInterval(intv, btn) {
+            document.querySelectorAll('[id^=intv-]').forEach(b=>{
+              b.style.background='transparent';b.style.color='var(--text-dim)';b.style.borderColor='var(--border)';
+            });
+            btn.style.background='rgba(212,168,71,.1)';btn.style.color='var(--gold)';btn.style.borderColor='var(--gold)';
+            tvInterval=intv; buildTV(tvSymbol,intv);
+          }
+          buildTV();
+        </script>
+      </div>
+
+      <!-- Options levels panel + Account -->
+      <div style="display:flex;flex-direction:column;gap:10px;">
+
+        <!-- ACCOUNT PANEL -->
+        <div class="card" id="account-panel-dash">
+          <div class="card-header">
+            <div class="card-title" style="gap:6px;">
+              <div id="broker-status-dot" style="width:6px;height:6px;border-radius:50%;background:var(--text-dim);flex-shrink:0;"></div>
+              <span id="broker-status-label" style="font-size:10px;">Broker — not connected</span>
+            </div>
+            <button onclick="showPage('broker')" style="font-family:'DM Mono',monospace;font-size:9px;padding:3px 8px;border-radius:4px;cursor:pointer;border:.5px solid var(--border-bright);color:var(--gold);background:transparent;flex-shrink:0;">Connect</button>
+          </div>
+          <div id="account-panel-body">
+            <div style="padding:12px;text-align:center;">
+              <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">Connect your broker to see live account balance, open positions, and P&L here</div>
+              <button onclick="showPage('broker')" class="btn-gold" style="font-size:10px;padding:5px 12px;">Connect Broker</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="flex:1;">
+          <div class="card-header">
+            <div class="card-title">Key price levels</div>
+          </div>
+          <div style="padding:10px 14px;" id="levels-list">
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);">Loading...</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">DXY — Dollar index</div>
+          </div>
+          <div class="card-body">
+            <div style="font-family:'DM Mono',monospace;font-size:20px;font-weight:500;" id="dxy-big">--</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;" id="dxy-chg-big">--</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);margin-top:6px;" id="dxy-signal">Loading...</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Session timers ET</div>
+          </div>
+          <div class="card-body" style="display:flex;flex-direction:column;gap:6px;">
+            <div class="level-row"><span style="font-size:11px;color:var(--text-dim);">London Open</span><span style="font-family:'DM Mono',monospace;font-size:12px;" id="t-lo">--</span></div>
+            <div class="level-row"><span style="font-size:11px;color:var(--text-dim);">NY Open</span><span style="font-family:'DM Mono',monospace;font-size:12px;" id="t-ny">--</span></div>
+            <div class="level-row"><span style="font-size:11px;color:var(--text-dim);">London Close</span><span style="font-family:'DM Mono',monospace;font-size:12px;" id="t-lc">--</span></div>
+            <div class="level-row" style="border:none;"><span style="font-size:11px;color:var(--text-dim);">COMEX Close</span><span style="font-family:'DM Mono',monospace;font-size:12px;" id="t-cc">--</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: Market brief + Confluence -->
+    <div class="g2">
+      <div class="card">
+        <div class="card-header"><div class="card-title"><div class="live-dot"></div>Daily market brief</div></div>
+        <div class="card-body" id="market-brief" style="font-size:12px;line-height:1.8;color:var(--text-dim);">Loading brief...</div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Confluence score</div></div>
+        <div style="display:grid;grid-template-columns:1fr 120px;">
+          <div style="padding:12px 14px;border-right:1px solid var(--border);" id="conf-checks"></div>
+          <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;">
+            <div style="font-family:'DM Mono',monospace;font-size:42px;font-weight:700;line-height:1;" id="conf-score">0</div>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:2px;" id="conf-max">/ 0 pts</div>
+            <div class="prog-bar" style="width:80px;margin-top:10px;"><div class="prog-fill" id="conf-bar" style="width:0%;"></div></div>
+            <div style="font-size:11px;font-weight:600;margin-top:8px;text-align:center;" id="conf-label">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── PAGE: CHART ── -->
+<div class="page" id="page-chart">
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;max-width:1400px;">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><div class="live-dot"></div><span id="chart2-title">GC — Gold Futures — Full Chart</span></div>
+        <div style="display:flex;gap:6px;">
+          <button class="tick-btn" onclick="buildTV2('15',this)" style="padding:3px 8px;font-size:9px;background:rgba(212,168,71,.1);color:var(--gold);border-color:var(--gold);">15M</button>
+          <button class="tick-btn" onclick="buildTV2('30',this)" style="padding:3px 8px;font-size:9px;">30M</button>
+          <button class="tick-btn" onclick="buildTV2('60',this)" style="padding:3px 8px;font-size:9px;">1H</button>
+          <button class="tick-btn" onclick="buildTV2('D',this)"  style="padding:3px 8px;font-size:9px;">1D</button>
+        </div>
+      </div>
+      <div id="tv-chart2" style="height:calc(100vh - 180px);min-height:500px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── PAGE: OPTIONS ── -->
+<div class="page" id="page-options">
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;max-width:1400px;">
+
+    <div class="g5">
+      <div class="stat-tile"><div class="stat-label">PCR</div><div class="stat-val" id="opt-pcr" style="color:var(--gold);">--</div><div id="opt-pcr-badge"></div></div>
+      <div class="stat-tile"><div class="stat-label">Call wall</div><div class="stat-val" id="opt-cwall" style="color:var(--blue);">--</div><div class="stat-sub" id="opt-cwall-oi">--</div></div>
+      <div class="stat-tile"><div class="stat-label">Put wall</div><div class="stat-val" id="opt-pwall" style="color:var(--red);">--</div><div class="stat-sub" id="opt-pwall-oi">--</div></div>
+      <div class="stat-tile"><div class="stat-label">Max pain</div><div class="stat-val" id="opt-mp" style="color:var(--amber);">--</div></div>
+      <div class="stat-tile"><div class="stat-label">Days to expiry</div><div class="stat-val" id="opt-dte" style="color:var(--blue);">--</div><div class="stat-sub" id="opt-expiry">--</div></div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">GEX by strike — live from Alpaca</div></div>
+        <div class="card-body"><div style="position:relative;width:100%;height:280px;"><canvas id="chartGEX"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Open interest — calls vs puts</div></div>
+        <div class="card-body"><div style="position:relative;width:100%;height:280px;"><canvas id="chartOI"></canvas></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Strike price ladder</div></div>
+      <div class="card-body">
+        <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-bottom:8px;padding:0 4px;">
+          <span style="width:70px;text-align:right;">Call OI</span>
+          <span style="flex:1;text-align:center;">Gold futures price</span>
+          <span style="width:70px;">Put OI</span>
+        </div>
+        <div id="strike-ladder">Loading...</div>
+      </div>
+    </div>
+
+    <div class="g2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">COT report — CFTC</div></div>
+        <div class="card-body">
+          <div class="g2" style="margin-bottom:12px;">
+            <div class="stat-tile"><div class="stat-label">Commercials net</div><div class="stat-val" style="color:var(--green);font-size:16px;">+84,220</div><div class="stat-sub">Hedgers adding long</div></div>
+            <div class="stat-tile"><div class="stat-label">Large specs net</div><div class="stat-val" style="color:var(--red);font-size:16px;">-28,440</div><div class="stat-sub">Funds reducing longs</div></div>
+          </div>
+          <a href="https://www.cftc.gov/dea/futures/deacmesf.htm" target="_blank" class="btn-ghost" style="font-size:10px;display:inline-flex;align-items:center;gap:6px;">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            Open latest CFTC COT report
+          </a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Institutional signal summary</div></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:6px;" id="signal-summary">
+          <div class="level-row"><div style="display:flex;align-items:center;gap:8px;"><div style="width:7px;height:7px;border-radius:50%;background:var(--amber);"></div><span style="font-size:12px;">Gamma regime</span></div><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--amber);">FLIPPING</span></div>
+          <div class="level-row"><div style="display:flex;align-items:center;gap:8px;"><div style="width:7px;height:7px;border-radius:50%;background:var(--green);"></div><span style="font-size:12px;">COT commercials</span></div><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--green);">ADDING LONG</span></div>
+          <div class="level-row"><div style="display:flex;align-items:center;gap:8px;"><div style="width:7px;height:7px;border-radius:50%;background:var(--purple);"></div><span style="font-size:12px;">Vanna flow</span></div><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--purple);">BUY PRESSURE</span></div>
+          <div class="level-row" style="border:none;"><div style="display:flex;align-items:center;gap:8px;"><div style="width:7px;height:7px;border-radius:50%;background:var(--green);"></div><span style="font-size:12px;">Seasonal bias</span></div><span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--green);">BULLISH</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── PAGE: CHECKLIST ── -->
+<div class="page" id="page-checklist">
+  <div style="padding:16px 20px;display:grid;grid-template-columns:1fr 320px;gap:14px;max-width:1400px;">
+
+    <!-- Checklist steps -->
+    <div style="display:flex;flex-direction:column;gap:10px;">
+
+      <!-- Step 1 -->
+      <div class="card">
+        <div class="step-hdr">
+          <span class="step-num tag-b">Step 1</span>
+          <span style="font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;">Market context</span>
+          <span style="margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);" id="s1c">0/3</span>
+        </div>
+        <div class="cl-item" onclick="tog(this,1)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Check for major news events today</div><div class="cl-note">Fed, CPI, NFP — avoid 30 min before and after</div></div><span class="cl-tag tag-r">must</span></div>
+        <div class="cl-item" onclick="tog(this,1)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Review overnight gold range shown in dashboard</div><div class="cl-note">Wide range = elevated volatility — reduce size</div></div><span class="cl-tag tag-b">auto</span></div>
+        <div class="cl-item" onclick="tog(this,1)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Confirm DXY direction and plan accordingly</div><div class="cl-note">DXY up = gold headwind. DXY down = gold tailwind.</div></div><span class="cl-tag tag-b">auto</span></div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="card">
+        <div class="step-hdr">
+          <span class="step-num tag-a">Step 2</span>
+          <span style="font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;">Options intelligence</span>
+          <span style="margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);" id="s2c">0/4</span>
+        </div>
+        <div class="cl-item" onclick="tog(this,2)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Review PCR and note the bias</div><div class="cl-note">Below 0.7 = bullish. 0.7-1.0 = neutral. Above 1.0 = bearish.</div></div><span class="cl-tag tag-a">auto</span></div>
+        <div class="cl-item" onclick="tog(this,2)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Mark the call wall on your chart</div><div class="cl-note">Resistance ceiling — price struggles to break above</div></div><span class="cl-tag tag-a">auto</span></div>
+        <div class="cl-item" onclick="tog(this,2)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Mark the put wall on your chart</div><div class="cl-note">Support floor — strong bounce zone near expiry</div></div><span class="cl-tag tag-a">auto</span></div>
+        <div class="cl-item" onclick="tog(this,2)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Note max pain and days until expiry</div><div class="cl-note">Under 5 days = max pain is strongest magnet</div></div><span class="cl-tag tag-a">auto</span></div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="card">
+        <div class="step-hdr">
+          <span class="step-num tag-p">Step 3</span>
+          <span style="font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;">Fed watch</span>
+          <span style="margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);" id="s3c">0/3</span>
+        </div>
+        <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div><div class="label">Rate expectation</div><select class="select" id="rexp" onchange="updateFed()"><option value="">Select</option><option value="cut">Cuts expected</option><option value="hold">Hold expected</option><option value="hike">Hikes expected</option></select></div>
+          <div><div class="label">Next FOMC date</div><input class="inp" id="fdate" placeholder="e.g. May 7" style="font-size:12px;padding:7px 8px;"></div>
+          <div><div class="label">Fed bias</div><div style="font-family:'DM Mono',monospace;font-size:13px;color:var(--text-dim);padding-top:8px;" id="fed-bias">Select above</div></div>
+        </div>
+        <div class="cl-item" onclick="tog(this,3)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Check CME FedWatch and select rate expectation</div><div class="cl-note">Above 60% cut = bullish gold. Below 30% = bearish.</div></div><span class="cl-tag tag-p">macro</span></div>
+        <div class="cl-item" onclick="tog(this,3)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Enter next FOMC date and assess proximity</div><div class="cl-note">Within 7 days = elevated volatility. Reduce size.</div></div><span class="cl-tag tag-p">macro</span></div>
+        <div class="cl-item" onclick="tog(this,3)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Fed bias agrees with planned trade direction</div><div class="cl-note">Cuts + long = high confluence. Hikes + short = high confluence.</div></div><span class="cl-tag tag-p">macro</span></div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="card">
+        <div class="step-hdr">
+          <span class="step-num tag-g">Step 4</span>
+          <span style="font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;">Chart analysis — 30min then 15min</span>
+          <span style="margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);" id="s4c">0/4</span>
+        </div>
+        <div class="cl-item" onclick="tog(this,4)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Identify the 30min swing high and swing low</div><div class="cl-note">HTF leg — fib goes from swing high to swing low</div></div><span class="cl-tag tag-g">chart</span></div>
+        <div class="cl-item" onclick="tog(this,4)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Draw fib retracement — mark 50% to 78.6% zone</div><div class="cl-note">Only look for entries inside this band. Wait for price.</div></div><span class="cl-tag tag-g">chart</span></div>
+        <div class="cl-item" onclick="tog(this,4)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Identify active FVGs on 15min and note direction</div><div class="cl-note">Bearish FVG = short bias. Bullish FVG = long bias.</div></div><span class="cl-tag tag-g">chart</span></div>
+        <div class="cl-item" onclick="tog(this,4)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Mark recent 15min pivot highs and lows</div><div class="cl-note">Sweep targets for entry and TP levels. 3 candles each side.</div></div><span class="cl-tag tag-g">chart</span></div>
+      </div>
+
+      <!-- Step 5 -->
+      <div class="card">
+        <div class="step-hdr">
+          <span class="step-num tag-r">Step 5</span>
+          <span style="font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;">Trade filter — before every entry</span>
+          <span style="margin-left:auto;font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);" id="s5c">0/3</span>
+        </div>
+        <div class="cl-item" onclick="tog(this,5)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">FVG direction agrees with PCR, DXY, and Fed outlook</div><div class="cl-note">All four agree = max confidence. Two or less = skip.</div></div><span class="cl-tag tag-r">must</span></div>
+        <div class="cl-item" onclick="tog(this,5)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">Entry price is inside the 50% to 78.6% fib zone</div><div class="cl-note">Outside the zone = put the chart down and wait</div></div><span class="cl-tag tag-r">must</span></div>
+        <div class="cl-item" onclick="tog(this,5)"><div class="cl-box"><svg class="cl-check" width="10" height="10" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div><div class="cl-text">TP target is not blocked by a major options wall</div><div class="cl-note">TP above call wall or below put wall = tighten or skip</div></div><span class="cl-tag tag-r">must</span></div>
+        <div style="padding:10px 14px;border-top:1px solid var(--border);">
+          <textarea class="inp" style="resize:none;height:60px;font-size:12px;" placeholder="Session notes — trade ideas, key levels, observations..."></textarea>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+        <div style="font-size:13px;font-weight:600;color:var(--green);opacity:0;transition:opacity .4s;" id="cl-done">All checks done — you are ready to trade</div>
+        <button class="btn-ghost" onclick="resetChecklist()">Reset session</button>
+      </div>
+    </div>
+
+    <!-- Right: Progress + Links -->
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Session progress</div></div>
+        <div class="card-body" style="text-align:center;">
+          <div style="font-family:'DM Mono',monospace;font-size:48px;font-weight:700;color:var(--gold);" id="cl-pcnt">0</div>
+          <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-dim);" id="cl-total">/ 17 checks</div>
+          <div class="prog-bar" style="margin-top:12px;"><div class="prog-fill" id="cl-pbar" style="width:0%;"></div></div>
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);margin-top:6px;" id="cl-pct">0% complete</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Quick links</div></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:7px;">
+          <a href="https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html" target="_blank" class="btn-ghost" style="font-size:10px;text-align:center;text-decoration:none;">CME FedWatch</a>
+          <a href="https://www.cftc.gov/dea/futures/deacmesf.htm" target="_blank" class="btn-ghost" style="font-size:10px;text-align:center;text-decoration:none;">CFTC COT Report</a>
+          <a href="https://tradingeconomics.com/calendar" target="_blank" class="btn-ghost" style="font-size:10px;text-align:center;text-decoration:none;">Economic Calendar</a>
+          <a href="https://www.barchart.com/futures/quotes/GC*0/options" target="_blank" class="btn-ghost" style="font-size:10px;text-align:center;text-decoration:none;">Barchart Gold Options</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">Economic calendar</div></div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:5px;" id="econ-cal"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── PAGE: JOURNAL ── -->
+<div class="page" id="page-journal">
+  <div style="padding:16px 20px;display:flex;flex-direction:column;gap:12px;max-width:1400px;">
+
+    <!-- Log form -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">Log new trade</div></div>
+      <div class="card-body">
+        <div class="g5" style="margin-bottom:10px;">
+          <div><div class="label">Direction</div><select class="select" id="tj-dir"><option value="LONG">LONG</option><option value="SHORT">SHORT</option></select></div>
+          <div><div class="label">Entry price</div><input class="inp" type="number" id="tj-entry" placeholder="e.g. 4850" style="font-size:12px;padding:7px 8px;"></div>
+          <div><div class="label">Exit price</div><input class="inp" type="number" id="tj-exit" placeholder="e.g. 4870" style="font-size:12px;padding:7px 8px;"></div>
+          <div><div class="label">Contracts</div><input class="inp" type="number" id="tj-size" value="1" style="font-size:12px;padding:7px 8px;"></div>
+          <div><div class="label">Result</div><select class="select" id="tj-result"><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="BE">BREAKEVEN</option></select></div>
+        </div>
+        <div style="margin-bottom:10px;"><div class="label">Notes</div><textarea class="inp" id="tj-notes" style="resize:none;height:50px;font-size:12px;" placeholder="Setup, FVG direction, confluence score, lessons..."></textarea></div>
+        <button class="btn-gold" onclick="addTrade()">+ Log Trade</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="g5" id="tj-stats" style="display:none;">
+      <div class="stat-tile"><div class="stat-label">Total trades</div><div class="stat-val" id="tj-total">0</div></div>
+      <div class="stat-tile"><div class="stat-label">Win rate</div><div class="stat-val" id="tj-winrate" style="color:var(--green);">0%</div></div>
+      <div class="stat-tile"><div class="stat-label">Total P&L</div><div class="stat-val" id="tj-pnl">$0</div></div>
+      <div class="stat-tile"><div class="stat-label">Avg winner</div><div class="stat-val" id="tj-avgwin" style="color:var(--green);">--</div></div>
+      <div class="stat-tile"><div class="stat-label">Avg loser</div><div class="stat-val" id="tj-avgloss" style="color:var(--red);">--</div></div>
+    </div>
+
+    <!-- Trade list -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">Trade history</div></div>
+      <div class="card-body" id="tj-list">
+        <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-dim);text-align:center;padding:20px;">No trades logged yet. Add your first trade above.</div>
+      </div>
+    </div>
+
+    <!-- Performance -->
+    <div class="card" id="perf-card" style="display:none;">
+      <div class="card-header"><div class="card-title">Performance breakdown</div></div>
+      <div class="card-body" id="perf-body"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── PAGE: RISK ── -->
+<div class="page" id="page-risk">
+  <div style="padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:900px;">
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Position size calculator</div></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div><div class="label">Account size ($)</div><input class="inp" type="number" id="r-account" placeholder="e.g. 50000" oninput="calcRisk()"></div>
+        <div><div class="label">Risk per trade (%)</div><input class="inp" type="number" id="r-risk" value="1" oninput="calcRisk()"></div>
+        <div><div class="label">Stop loss (points)</div><input class="inp" type="number" id="r-stop" placeholder="e.g. 10" oninput="calcRisk()"></div>
+        <div><div class="label">Target R:R</div>
+          <select class="select" id="r-rr" onchange="calcRisk()">
+            <option value="2">1:2</option><option value="3">1:3</option><option value="1.5">1:1.5</option><option value="1">1:1</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="stat-tile" style="border-left:3px solid var(--red);"><div class="stat-label">Max $ risk</div><div class="stat-val" id="r-maxrisk" style="color:var(--red);font-size:24px;">--</div></div>
+      <div class="stat-tile" style="border-left:3px solid var(--gold);"><div class="stat-label">MGC contracts ($1/pt)</div><div class="stat-val" id="r-mgc" style="color:var(--gold);font-size:24px;">--</div></div>
+      <div class="stat-tile" style="border-left:3px solid var(--blue);"><div class="stat-label">GC contracts ($10/pt)</div><div class="stat-val" id="r-gc" style="color:var(--blue);font-size:24px;">--</div></div>
+      <div class="stat-tile" style="border-left:3px solid var(--green);"><div class="stat-label">Profit target</div><div class="stat-val" id="r-target" style="color:var(--green);font-size:24px;">--</div></div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;">
+      <div class="card-header"><div class="card-title">Risk management rules</div></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.7;color:var(--text-dim);">
+        <div style="padding:8px 12px;background:var(--bg3);border-radius:6px;border-left:3px solid var(--red);">Never risk more than 1-2% of your account on any single trade. If you hit 3 losses in a row — stop trading for the day.</div>
+        <div style="padding:8px 12px;background:var(--bg3);border-radius:6px;border-left:3px solid var(--amber);">MGC micro gold = $1 per point. GC full gold = $10 per point. A 10-point stop on GC = $100 risk per contract.</div>
+        <div style="padding:8px 12px;background:var(--bg3);border-radius:6px;border-left:3px solid var(--green);">Always wait for a 2:1 minimum R:R before entering. Your edge only works if you let winners run and cut losers fast.</div>
+        <div style="padding:8px 12px;background:var(--bg3);border-radius:6px;border-left:3px solid var(--blue);">Only trade during London (3am-12pm ET) or NY (8:30am-1:30pm ET) sessions. Avoid low-volume periods.</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── PAGE: BROKER ── -->
+<div class="page" id="page-broker">
+  <div style="padding:16px 20px;max-width:1000px;">
+
+    <div style="margin-bottom:16px;">
+      <div style="font-size:18px;font-weight:600;color:var(--text);margin-bottom:4px;">Broker Connections</div>
+      <div style="font-size:12px;color:var(--text-dim);">Connect your broker account to display live balance, open positions, and P&L directly in the platform. All connections are read-only — no trades can be placed through EdgeTrader Pro.</div>
+    </div>
+
+    <!-- Connected status bar -->
+    <div class="card" style="margin-bottom:14px;" id="connected-broker-card" style="display:none;">
+      <div class="card-header">
+        <div class="card-title"><div style="width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 5px var(--green);"></div>Connected broker</div>
+        <button onclick="disconnectBroker()" style="font-family:'DM Mono',monospace;font-size:10px;padding:4px 10px;border-radius:4px;cursor:pointer;border:.5px solid var(--red);color:var(--red);background:transparent;">Disconnect</button>
+      </div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;" id="live-account-stats">
+          <div class="stat-tile"><div class="stat-label">Account balance</div><div class="stat-val" id="acc-balance" style="color:var(--gold);">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Buying power</div><div class="stat-val" id="acc-buying-power">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Open P&L</div><div class="stat-val" id="acc-open-pnl">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Day P&L</div><div class="stat-val" id="acc-day-pnl">--</div></div>
+          <div class="stat-tile"><div class="stat-label">Open positions</div><div class="stat-val" id="acc-positions">--</div></div>
+        </div>
+        <div style="margin-top:12px;" id="positions-list"></div>
+      </div>
+    </div>
+
+    <!-- Broker cards grid -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px;">
+
+      <!-- Tradovate -->
+      <div class="card">
+        <div class="card-header" style="background:rgba(77,158,245,.04);">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:rgba(77,158,245,.15);border:.5px solid rgba(77,158,245,.3);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:700;color:var(--blue);">TV</div>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);">Tradovate</div>
+              <div style="font-size:10px;color:var(--green);font-family:'DM Mono',monospace;">Free API</div>
+            </div>
+          </div>
+          <span style="font-family:'DM Mono',monospace;font-size:9px;padding:2px 7px;border-radius:3px;background:rgba(38,208,124,.1);color:var(--green);border:.5px solid rgba(38,208,124,.2);">RECOMMENDED</span>
+        </div>
+        <div class="card-body">
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;line-height:1.6;">Official broker for Topstep, Apex, and most prop firms. Free REST + WebSocket API. Supports futures trading including MGC and GC.</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Live account balance</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Open positions and P&L</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Day P&L and buying power</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Auto-import trades to journal</div>
+          </div>
+          <div id="tradovate-form">
+            <div style="margin-bottom:8px;"><div class="label">Username (email)</div><input class="inp" id="tv-username" placeholder="your@email.com" style="font-size:12px;padding:7px 8px;"></div>
+            <div style="margin-bottom:10px;"><div class="label">Password</div><input class="inp" type="password" id="tv-password" placeholder="••••••••" style="font-size:12px;padding:7px 8px;"></div>
+            <div style="margin-bottom:10px;">
+              <div class="label">Environment</div>
+              <select class="select" id="tv-env" style="font-size:12px;">
+                <option value="demo">Demo (paper trading)</option>
+                <option value="live">Live account</option>
+              </select>
+            </div>
+            <button onclick="connectTradovate()" class="btn-gold" style="width:100%;font-size:11px;padding:8px;">Connect Tradovate</button>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:8px;text-align:center;">Credentials stored locally only — never sent to our servers</div>
+          </div>
+          <div id="tradovate-connected" style="display:none;text-align:center;padding:8px;">
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--green);margin-bottom:6px;">Connected</div>
+            <button onclick="disconnectBroker()" style="font-family:'DM Mono',monospace;font-size:10px;padding:4px 12px;border-radius:4px;cursor:pointer;border:.5px solid var(--red);color:var(--red);background:transparent;">Disconnect</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alpaca -->
+      <div class="card">
+        <div class="card-header" style="background:rgba(212,168,71,.04);">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:rgba(212,168,71,.15);border:.5px solid rgba(212,168,71,.3);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:700;color:var(--gold);">AL</div>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);">Alpaca Markets</div>
+              <div style="font-size:10px;color:var(--green);font-family:'DM Mono',monospace;">Free API</div>
+            </div>
+          </div>
+          <span style="font-family:'DM Mono',monospace;font-size:9px;padding:2px 7px;border-radius:3px;background:rgba(212,168,71,.1);color:var(--amber);border:.5px solid rgba(212,168,71,.2);">ALREADY CONNECTED</span>
+        </div>
+        <div class="card-body">
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;line-height:1.6;">Already used for options data. Alpaca also supports stock and ETF trading accounts with a free API.</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Stock and ETF positions</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Account equity and cash</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Day P&L and buying power</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--amber);"></div>No futures support</div>
+          </div>
+          <div id="alpaca-broker-form">
+            <div style="margin-bottom:8px;"><div class="label">API Key</div><input class="inp" id="alp-key" placeholder="PKXXXXXX..." style="font-size:12px;padding:7px 8px;"></div>
+            <div style="margin-bottom:10px;"><div class="label">Secret Key</div><input class="inp" type="password" id="alp-secret" placeholder="••••••••" style="font-size:12px;padding:7px 8px;"></div>
+            <div style="margin-bottom:10px;">
+              <div class="label">Environment</div>
+              <select class="select" id="alp-env" style="font-size:12px;">
+                <option value="paper">Paper trading</option>
+                <option value="live">Live account</option>
+              </select>
+            </div>
+            <button onclick="connectAlpaca()" class="btn-gold" style="width:100%;font-size:11px;padding:8px;">Connect Alpaca</button>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:8px;text-align:center;">Credentials stored locally only</div>
+          </div>
+          <div id="alpaca-broker-connected" style="display:none;text-align:center;padding:8px;">
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--green);margin-bottom:6px;">Connected</div>
+            <button onclick="disconnectBroker()" style="font-family:'DM Mono',monospace;font-size:10px;padding:4px 12px;border-radius:4px;cursor:pointer;border:.5px solid var(--red);color:var(--red);background:transparent;">Disconnect</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tastytrade -->
+      <div class="card">
+        <div class="card-header" style="background:rgba(167,139,250,.04);">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:rgba(167,139,250,.15);border:.5px solid rgba(167,139,250,.3);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:700;color:var(--purple);">TT</div>
+            <div>
+              <div style="font-size:13px;font-weight:600;color:var(--text);">Tastytrade</div>
+              <div style="font-size:10px;color:var(--green);font-family:'DM Mono',monospace;">Free API</div>
+            </div>
+          </div>
+          <span style="font-family:'DM Mono',monospace;font-size:9px;padding:2px 7px;border-radius:3px;background:rgba(167,139,250,.1);color:var(--purple);border:.5px solid rgba(167,139,250,.2);">OPTIONS FOCUSED</span>
+        </div>
+        <div class="card-body">
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px;line-height:1.6;">Popular with options and futures traders. Clean free API with full account data access including Greeks on positions.</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Options and futures positions</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Greeks on open positions</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Account net liquidity</div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);"><div style="width:4px;height:4px;border-radius:50%;background:var(--green);"></div>Day trading buying power</div>
+          </div>
+          <div id="tasty-form">
+            <div style="margin-bottom:8px;"><div class="label">Username</div><input class="inp" id="tasty-user" placeholder="username" style="font-size:12px;padding:7px 8px;"></div>
+            <div style="margin-bottom:10px;"><div class="label">Password</div><input class="inp" type="password" id="tasty-pass" placeholder="••••••••" style="font-size:12px;padding:7px 8px;"></div>
+            <button onclick="connectTasty()" class="btn-gold" style="width:100%;font-size:11px;padding:8px;">Connect Tastytrade</button>
+            <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:8px;text-align:center;">Credentials stored locally only</div>
+          </div>
+          <div id="tasty-connected" style="display:none;text-align:center;padding:8px;">
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--green);margin-bottom:6px;">Connected</div>
+            <button onclick="disconnectBroker()" style="font-family:'DM Mono',monospace;font-size:10px;padding:4px 12px;border-radius:4px;cursor:pointer;border:.5px solid var(--red);color:var(--red);background:transparent;">Disconnect</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Coming soon row -->
+    <div style="margin-bottom:14px;">
+      <div style="font-size:12px;font-weight:500;color:var(--text-mid);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;font-family:'DM Mono',monospace;">Coming soon</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+        <div class="card" style="opacity:.5;">
+          <div class="card-body" style="display:flex;align-items:center;gap:10px;">
+            <div style="width:28px;height:28px;border-radius:6px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:700;color:var(--text-dim);">IB</div>
+            <div><div style="font-size:12px;font-weight:500;">Interactive Brokers</div><div style="font-size:10px;color:var(--text-dim);">TWS API — coming soon</div></div>
+          </div>
+        </div>
+        <div class="card" style="opacity:.5;">
+          <div class="card-body" style="display:flex;align-items:center;gap:10px;">
+            <div style="width:28px;height:28px;border-radius:6px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:700;color:var(--text-dim);">SC</div>
+            <div><div style="font-size:12px;font-weight:500;">Schwab / ThinkorSwim</div><div style="font-size:10px;color:var(--text-dim);">Developer API — coming soon</div></div>
+          </div>
+        </div>
+        <div class="card" style="opacity:.5;">
+          <div class="card-body" style="display:flex;align-items:center;gap:10px;">
+            <div style="width:28px;height:28px;border-radius:6px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:700;color:var(--text-dim);">WB</div>
+            <div><div style="font-size:12px;font-weight:500;">Webull</div><div style="font-size:10px;color:var(--text-dim);">API — coming soon</div></div>
+          </div>
+        </div>
+        <div class="card" style="opacity:.5;">
+          <div class="card-body" style="display:flex;align-items:center;gap:10px;">
+            <div style="width:28px;height:28px;border-radius:6px;background:var(--bg4);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:700;color:var(--text-dim);">NJ</div>
+            <div><div style="font-size:12px;font-weight:500;">NinjaTrader</div><div style="font-size:10px;color:var(--text-dim);">API — coming soon</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legal note -->
+    <div style="background:rgba(212,168,71,.05);border:.5px solid rgba(212,168,71,.2);border-radius:8px;padding:14px 16px;">
+      <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;">Important — read only connections</div>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.7;">All broker connections in EdgeTrader Pro are <strong style="color:var(--text);">read-only</strong>. No trades, orders, or account modifications can be made through this platform. Your credentials are stored only in your browser's local storage and are never transmitted to our servers. We connect directly to each broker's official API using your credentials. You can disconnect at any time by clicking Disconnect above.</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── PAGE: SETTINGS ── -->
+<div class="page" id="page-settings">
+  <div style="padding:16px 20px;max-width:600px;">
+    <div class="card">
+      <div class="card-header"><div class="card-title">Platform settings</div></div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:14px;">
+        <div><div class="label" style="margin-bottom:8px;">Default ticker on load</div>
+          <select class="select" id="s-default-ticker">
+            <option value="GC=F">GC — Gold Futures</option>
+            <option value="SI=F">SI — Silver Futures</option>
+            <option value="CL=F">CL — Crude Oil</option>
+            <option value="ES=F">ES — S&P 500</option>
+            <option value="NQ=F">NQ — Nasdaq</option>
+          </select>
+        </div>
+        <div><div class="label" style="margin-bottom:8px;">Default chart interval</div>
+          <select class="select" id="s-default-intv">
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="D">1 day</option>
+          </select>
+        </div>
+        <div style="padding-top:8px;border-top:1px solid var(--border);">
+          <div class="label" style="margin-bottom:8px;">Data refresh interval</div>
+          <select class="select" id="s-refresh">
+            <option value="300">Every 5 minutes</option>
+            <option value="60">Every 1 minute</option>
+            <option value="900">Every 15 minutes</option>
+          </select>
+        </div>
+        <div style="padding-top:8px;border-top:1px solid var(--border);">
+          <div class="label" style="margin-bottom:4px;">Platform version</div>
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);">EdgeTrader Pro v2.0 — Built on Vercel + Alpaca Markets</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-gold" onclick="alert('Settings saved!')">Save settings</button>
+          <button class="btn-ghost" onclick="if(confirm('Clear all trade journal data?')){localStorage.removeItem(\'gfe_trades\');trades=[];renderJournal();renderPerformance();}">Clear journal data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end content -->
+</div><!-- end app -->
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ═══════════════════════════════════════════════
+// CORE STATE
+// ═══════════════════════════════════════════════
+let activeTicker = { yf:'GC=F', tv:'OANDA:XAUUSD', opt:'GLD', label:'GC — Gold Futures', btnId:'tbtn-gc' };
+let optionsData  = {};
+let marketData   = {};
+
+// Date
+const now = new Date();
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+document.getElementById('tb-date').textContent = days[now.getDay()]+', '+months[now.getMonth()]+' '+now.getDate()+', '+now.getFullYear();
+
+// ═══════════════════════════════════════════════
+// PAGE NAVIGATION
+// ═══════════════════════════════════════════════
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.getElementById('nav-'+name).classList.add('active');
+  if(name==='chart') setTimeout(()=>buildTV2(tvInterval),100);
+}
+
+// ═══════════════════════════════════════════════
+// TICKER SWITCHER
+// ═══════════════════════════════════════════════
+function switchTicker(yf, tv, opt, label, key) {
+  activeTicker = { yf, tv, opt, label, btnId:'tbtn-'+key };
+  document.querySelectorAll('.tick-btn').forEach(b=>{b.classList.remove('active');});
+  const btn = document.getElementById('tbtn-'+key);
+  if(btn) btn.classList.add('active');
+  document.getElementById('tb-main-label').textContent = label;
+  document.getElementById('chart-title').textContent   = label;
+  document.getElementById('chart2-title').textContent  = label + ' — Full Chart';
+  document.getElementById('dash-ticker-label').textContent = label;
+  tvSymbol = tv;
+  buildTV(tv, tvInterval);
+  ['tb-main-price','tb-main-chg','dash-price','dash-chg','dash-range',
+   'opt-pcr','opt-cwall','opt-pwall','opt-mp','opt-dte'].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.textContent='--';
+  });
+  fetchAll();
+}
+
+function applyCustom() {
+  const input = document.getElementById('custom-ticker').value.trim().toUpperCase();
+  if(!input) return;
+  const futMap={'GC':'GC=F','SI':'SI=F','CL':'CL=F','NG':'NG=F','ES':'ES=F','NQ':'NQ=F','YM':'YM=F'};
+  const tvMap={'GC=F':'COMEX:GC1!','SI=F':'COMEX:SI1!','CL=F':'NYMEX:CL1!','ES=F':'CME:ES1!','NQ=F':'CME:NQ1!'};
+  const yf = futMap[input]||input;
+  const tv = tvMap[yf]||input;
+  document.querySelectorAll('.tick-btn').forEach(b=>b.classList.remove('active'));
+  activeTicker = { yf, tv, opt:input.replace('=F',''), label:input, btnId:null };
+  document.getElementById('tb-main-label').textContent = input;
+  document.getElementById('chart-title').textContent   = input;
+  document.getElementById('custom-ticker').value = '';
+  tvSymbol = tv; buildTV(tv, tvInterval);
+  fetchAll();
+}
+
+// ═══════════════════════════════════════════════
+// TRADINGVIEW
+// ═══════════════════════════════════════════════
+function buildTV(sym, intv) {
+  var c=document.getElementById('tv-chart');
+  if(c){c.innerHTML='';tvSymbol=sym||tvSymbol;tvInterval=intv||tvInterval;
+    new TradingView.widget({container_id:'tv-chart',symbol:tvSymbol,interval:tvInterval,
+      timezone:'America/New_York',theme:'dark',style:'1',locale:'en',
+      toolbar_bg:'#0f0f0f',enable_publishing:false,save_image:false,
+      backgroundColor:'#0f0f0f',gridColor:'rgba(255,255,255,0.03)',
+      width:'100%',height:340,studies:['RSI@tv-basicstudies','Volume@tv-basicstudies']});
+  }
+}
+function buildTV2(intv,btn) {
+  if(btn){document.querySelectorAll('[onclick^=buildTV2]').forEach(b=>{b.style.background='transparent';b.style.color='var(--text-dim)';b.style.borderColor='var(--border)';});btn.style.background='rgba(212,168,71,.1)';btn.style.color='var(--gold)';btn.style.borderColor='var(--gold)';}
+  var c=document.getElementById('tv-chart2');
+  if(c){c.innerHTML='';
+    new TradingView.widget({container_id:'tv-chart2',symbol:tvSymbol,interval:intv||tvInterval,
+      timezone:'America/New_York',theme:'dark',style:'1',locale:'en',
+      toolbar_bg:'#0f0f0f',enable_publishing:false,save_image:false,
+      backgroundColor:'#0f0f0f',gridColor:'rgba(255,255,255,0.03)',
+      width:'100%',height:'100%',studies:['RSI@tv-basicstudies','Volume@tv-basicstudies','MACD@tv-basicstudies']});
+  }
+}
+
+// ═══════════════════════════════════════════════
+// MARKET DATA
+// ═══════════════════════════════════════════════
+async function fetchMarket() {
+  try {
+    const r = await fetch('/api/market?ticker='+encodeURIComponent(activeTicker.yf));
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    marketData = d;
+    const gc=d.gold.price-d.gold.prev, gcp=gc/d.gold.prev*100;
+    const chgStr=(gc>=0?'+':'')+gc.toFixed(2)+' ('+(gcp>=0?'+':'')+gcp.toFixed(2)+'%)';
+    const chgColor=gc>=0?'var(--green)':'var(--red)';
+    document.getElementById('tb-main-price').textContent='$'+d.gold.price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    document.getElementById('tb-main-chg').textContent=chgStr;
+    document.getElementById('tb-main-chg').style.color=chgColor;
+    document.getElementById('dash-price').textContent='$'+d.gold.price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+    document.getElementById('dash-chg').textContent=chgStr;
+    document.getElementById('dash-chg').style.color=chgColor;
+    document.getElementById('dash-range').textContent='L $'+d.gold.low.toLocaleString()+' · H $'+d.gold.high.toLocaleString();
+    const dc=d.dxy.price-d.dxy.prev, dcp=dc/d.dxy.prev*100;
+    const dchgStr=(dc>=0?'+':'')+dc.toFixed(2)+' ('+(dcp>=0?'+':'')+dcp.toFixed(2)+'%)';
+    document.getElementById('tb-dxy-price').textContent=d.dxy.price.toFixed(2);
+    document.getElementById('tb-dxy-chg').textContent=dchgStr;
+    document.getElementById('tb-dxy-chg').style.color=dc>=0?'var(--red)':'var(--green)';
+    document.getElementById('dxy-big').textContent=d.dxy.price.toFixed(2);
+    document.getElementById('dxy-chg-big').textContent=dchgStr;
+    document.getElementById('dxy-chg-big').style.color=dc>=0?'var(--red)':'var(--green)';
+    let sig,sigColor;
+    if(dc>0.15){sig='UP — headwind for gold (favor shorts)';sigColor='var(--red)';}
+    else if(dc<-0.15){sig='DOWN — tailwind for gold (favor longs)';sigColor='var(--green)';}
+    else{sig='FLAT — trade both sides';sigColor='var(--amber)';}
+    document.getElementById('dxy-signal').textContent=sig;
+    document.getElementById('dxy-signal').style.color=sigColor;
+    document.getElementById('tb-updated').textContent='Updated '+new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+    buildMarketBrief();
+  } catch(e) {
+    document.getElementById('tb-updated').textContent='Error: '+e.message;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// OPTIONS DATA
+// ═══════════════════════════════════════════════
+async function fetchOptions() {
+  try {
+    const r = await fetch('/api/options?opt='+encodeURIComponent(activeTicker.opt));
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    optionsData = d;
+
+    // Update all options displays
+    const pcrEl = document.getElementById('opt-pcr');
+    const dashPcr = document.getElementById('dash-pcr');
+    const pcrVal = d.pcr>0?d.pcr.toFixed(2):'N/A';
+    if(pcrEl) pcrEl.textContent = pcrVal;
+    if(dashPcr) dashPcr.textContent = pcrVal;
+    renderPCRBadge(d.pcr, 'opt-pcr-badge');
+    renderPCRBadge(d.pcr, 'dash-pcr-badge');
+
+    const sets=[
+      ['opt-cwall','dash-cwall','$'+d.callWall,null],
+      ['opt-cwall-oi','dash-cwall-oi',d.callWallOI?Number(d.callWallOI).toLocaleString()+' OI':'--',null],
+      ['opt-pwall','dash-pwall','$'+d.putWall,null],
+      ['opt-pwall-oi','dash-pwall-oi',d.putWallOI?Number(d.putWallOI).toLocaleString()+' OI':'--',null],
+      ['opt-mp','dash-maxpain',d.maxPain?'$'+d.maxPain:'--',null],
+      ['opt-dte','dash-dte',d.daysLeft?d.daysLeft+' days':'--',null],
+      ['opt-expiry','dash-expiry',d.expiry||'--',null],
+    ];
+    sets.forEach(([id1,id2,val])=>{
+      [id1,id2].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=val;});
+    });
+
+    // Set up PCR sub labels
+    const pcrSub = d.pcr>1?'Bearish sentiment':d.pcr<0.7?'Bullish sentiment':'Neutral';
+    ['dash-pcr-sub'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=pcrSub;});
+
+    renderStrikeLadder(d.strikes, d.goldPrice);
+    renderLevelsList(d);
+    if(d.gexByStrike) renderGEXChart(d.gexByStrike, d.goldPrice);
+    if(d.oiChartData)  renderOIChart(d.oiChartData);
+  } catch(e) {
+    console.log('Options error:', e.message);
+  }
+}
+
+function renderPCRBadge(pcr, elId) {
+  const el=document.getElementById(elId);
+  if(!el||!pcr) return;
+  let text,bg,color;
+  if(pcr<0.7){text='STRONGLY BULLISH';bg='rgba(38,208,124,.12)';color='var(--green)';}
+  else if(pcr<1.0){text='NEUTRAL BULLISH';bg='rgba(212,168,71,.12)';color='var(--amber)';}
+  else if(pcr<1.3){text='NEUTRAL BEARISH';bg='rgba(212,168,71,.12)';color='var(--amber)';}
+  else{text='STRONGLY BEARISH';bg='rgba(240,79,79,.12)';color='var(--red)';}
+  el.innerHTML='<span class="stat-badge" style="background:'+bg+';color:'+color+';border:.5px solid '+color+'44">'+text+'</span>';
+}
+
+function renderStrikeLadder(strikes, goldPrice) {
+  const el=document.getElementById('strike-ladder');
+  if(!el||!strikes||!strikes.length){if(el)el.innerHTML='<div style="font-family:\'DM Mono\',monospace;font-size:11px;color:var(--text-dim);">No strike data</div>';return;}
+  const maxOI=Math.max(...strikes.map(s=>Math.max(s.callOI,s.putOI)),1);
+  el.innerHTML=strikes.map(s=>{
+    const fs=s.futuresStrike||s.strike;
+    const isPrice=goldPrice&&Math.abs(fs-goldPrice)<(goldPrice*0.005);
+    return `<div class="srow" style="${isPrice?'background:rgba(212,168,71,.06);border-radius:4px;':''}">
+      <div style="width:70px;text-align:right;color:var(--blue);">${s.callOI>0?s.callOI.toLocaleString():''}</div>
+      <div class="bwrap"><div class="bfill" style="width:${Math.round(s.callOI/maxOI*100)}%;background:var(--blue);margin-left:auto;"></div></div>
+      <div style="width:80px;text-align:center;${isPrice?'color:var(--gold);font-weight:700;':''}">$${fs.toLocaleString()}${isPrice?' *':''}</div>
+      <div class="bwrap"><div class="bfill" style="width:${Math.round(s.putOI/maxOI*100)}%;background:var(--red);"></div></div>
+      <div style="width:70px;color:var(--red);">${s.putOI>0?s.putOI.toLocaleString():''}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderLevelsList(d) {
+  const el=document.getElementById('levels-list');
+  if(!el) return;
+  const gp=d.goldPrice;
+  const levels=[];
+  if(d.callWall)  levels.push({price:parseFloat(d.callWall), label:'Call wall',color:'var(--blue)',tag:'RESISTANCE'});
+  if(gp)          levels.push({price:gp,                     label:'Current price',color:'var(--gold)',tag:'PRICE'});
+  if(d.maxPain)   levels.push({price:parseFloat(d.maxPain),  label:'Max pain',color:'var(--amber)',tag:'MAGNET'});
+  if(d.putWall)   levels.push({price:parseFloat(d.putWall),  label:'Put wall',color:'var(--red)',tag:'SUPPORT'});
+  levels.sort((a,b)=>b.price-a.price);
+  el.innerHTML=levels.map(l=>`
+    <div class="level-row">
+      <div style="display:flex;align-items:center;gap:7px;">
+        <div style="width:3px;height:28px;background:${l.color};border-radius:2px;"></div>
+        <div><div style="font-size:11px;color:var(--text-dim);">${l.label}</div><div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:${l.color};">$${l.price.toLocaleString()}</div></div>
+      </div>
+      <span style="font-family:'DM Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;background:${l.color}11;color:${l.color};border:.5px solid ${l.color}44;">${l.tag}</span>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════
+const MONO='\'DM Mono\',monospace';
+const GRID='rgba(255,255,255,0.04)';
+const TICK='#5a5550';
+const TOOLTIP={backgroundColor:'#161616',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,titleFont:{family:MONO,size:11},bodyFont:{family:MONO,size:11},titleColor:'#D4A847',bodyColor:'#e2ddd6'};
+const BASE={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:TOOLTIP}};
+const XA={ticks:{color:TICK,font:{family:MONO,size:10}},grid:{color:GRID}};
+const YA={ticks:{color:TICK,font:{family:MONO,size:10}},grid:{color:GRID}};
+
+let gexChart=null, oiChart=null;
+
+function renderGEXChart(data, goldPrice) {
+  const canvas=document.getElementById('chartGEX');
+  if(!canvas||!data||!data.length) return;
+  const filtered=data.filter(s=>s.futuresStrike>=goldPrice*.82&&s.futuresStrike<=goldPrice*1.18);
+  if(!filtered.length) return;
+  const labels=filtered.map(s=>'$'+s.futuresStrike.toLocaleString());
+  const values=filtered.map(s=>s.gex);
+  const colors=filtered.map(s=>{
+    if(Math.abs(s.futuresStrike-goldPrice)<goldPrice*.01) return 'rgba(212,168,71,.85)';
+    return s.gex>=0?'rgba(38,208,124,.75)':'rgba(240,79,79,.75)';
+  });
+  if(gexChart){gexChart.destroy();gexChart=null;}
+  gexChart=new Chart(canvas,{type:'bar',
+    data:{labels,datasets:[{data:values,backgroundColor:colors,borderColor:colors.map(c=>c.replace(/[\d.]+\)$/,'1)')),borderWidth:1}]},
+    options:{...BASE,scales:{x:{...XA,ticks:{...XA.ticks,maxRotation:45,autoSkip:true,maxTicksLimit:12}},y:{...YA,ticks:{...YA.ticks,callback:v=>(v>=0?'+':'')+v.toFixed(1)+'M'}}}}
+  });
+}
+
+function renderOIChart(data) {
+  const canvas=document.getElementById('chartOI');
+  if(!canvas||!data||!data.length) return;
+  const labels=data.map(s=>'$'+s.futuresStrike.toLocaleString());
+  if(oiChart){oiChart.destroy();oiChart=null;}
+  oiChart=new Chart(canvas,{type:'bar',
+    data:{labels,datasets:[
+      {label:'Call OI',data:data.map(s=>s.callOI),backgroundColor:'rgba(77,158,245,.6)',borderColor:'rgba(77,158,245,.9)',borderWidth:1},
+      {label:'Put OI', data:data.map(s=>s.putOI), backgroundColor:'rgba(240,79,79,.5)', borderColor:'rgba(240,79,79,.85)',borderWidth:1}
+    ]},
+    options:{...BASE,plugins:{...BASE.plugins,legend:{display:true,labels:{color:TICK,font:{family:MONO,size:10},boxWidth:10}}},
+      scales:{x:{...XA,ticks:{...XA.ticks,maxRotation:45,autoSkip:true,maxTicksLimit:16}},y:{...YA,ticks:{...YA.ticks,callback:v=>v>=1000?(v/1000).toFixed(0)+'K':v}}}}
+  });
+}
+
+// ═══════════════════════════════════════════════
+// CHECKLIST
+// ═══════════════════════════════════════════════
+const counts={1:0,2:0,3:0,4:0,5:0};
+const totals={1:3,2:4,3:3,4:4,5:3};
+const grand=17;
+
+function tog(el,sec) {
+  const cb=el.querySelector('.cl-box'),cm=el.querySelector('.cl-check'),tx=el.querySelector('.cl-text');
+  const checked=cb.classList.contains('checked');
+  cb.classList.toggle('checked',!checked);
+  cm.classList.toggle('show',!checked);
+  tx.classList.toggle('done',!checked);
+  counts[sec]+=checked?-1:1;
+  document.getElementById('s'+sec+'c').textContent=counts[sec]+'/'+totals[sec];
+  updateClProgress();
+}
+
+function updateClProgress() {
+  const done=Object.values(counts).reduce((a,b)=>a+b,0);
+  document.getElementById('cl-pcnt').textContent=done;
+  document.getElementById('cl-total').textContent='/ '+grand+' checks';
+  const pct=Math.round(done/grand*100);
+  document.getElementById('cl-pbar').style.width=pct+'%';
+  document.getElementById('cl-pct').textContent=pct+'% complete';
+  document.getElementById('cl-done').style.opacity=done===grand?'1':'0';
+}
+
+function resetChecklist() {
+  document.querySelectorAll('.cl-box').forEach(cb=>cb.classList.remove('checked'));
+  document.querySelectorAll('.cl-check').forEach(cm=>cm.classList.remove('show'));
+  document.querySelectorAll('.cl-text').forEach(tx=>tx.classList.remove('done'));
+  Object.keys(counts).forEach(k=>{counts[k]=0;document.getElementById('s'+k+'c').textContent='0/'+totals[k];});
+  document.getElementById('rexp').value='';
+  document.getElementById('fdate').value='';
+  document.getElementById('fed-bias').textContent='Select above';
+  document.getElementById('fed-bias').style.color='var(--text-dim)';
+  updateClProgress();
+}
+
+function updateFed() {
+  const v=document.getElementById('rexp').value,el=document.getElementById('fed-bias');
+  if(!v){el.textContent='Select above';el.style.color='var(--text-dim)';return;}
+  if(v==='cut'){el.textContent='Bullish gold';el.style.color='var(--green)';}
+  if(v==='hold'){el.textContent='Neutral';el.style.color='var(--amber)';}
+  if(v==='hike'){el.textContent='Bearish gold';el.style.color='var(--red)';}
+}
+
+// ═══════════════════════════════════════════════
+// CONFLUENCE SCORE
+// ═══════════════════════════════════════════════
+const cfFactors=[
+  {id:'cf1',label:'FVG direction identified',w:2},
+  {id:'cf2',label:'Price in 50-78.6% fib zone',w:2},
+  {id:'cf3',label:'Hammer candle swept pivot',w:2},
+  {id:'cf4',label:'PCR agrees with direction',w:1},
+  {id:'cf5',label:'DXY agrees',w:1},
+  {id:'cf6',label:'Fed bias agrees',w:1},
+  {id:'cf7',label:'Price side of max pain',w:1},
+  {id:'cf8',label:'TP not blocked by wall',w:1},
+  {id:'cf9',label:'In London or NY session',w:1},
+  {id:'cf10',label:'No news in 30 min',w:1},
+];
+const cfMax=cfFactors.reduce((a,f)=>a+f.w,0);
+const cfEl=document.getElementById('conf-checks');
+if(cfEl) cfEl.innerHTML=cfFactors.map(f=>`
+  <label class="cf-label">
+    <input type="checkbox" id="${f.id}" onchange="updateConf()">
+    <span style="font-size:11px;color:var(--text);flex:1;">${f.label}</span>
+    ${f.w>1?`<span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">${f.w}x</span>`:''}
+  </label>`).join('');
+
+function updateConf() {
+  const score=cfFactors.reduce((a,f)=>{const el=document.getElementById(f.id);return a+(el&&el.checked?f.w:0);},0);
+  const pct=score/cfMax*100;
+  let label,color;
+  if(pct>=80){label='MAX CONFIDENCE';color='var(--green)';}
+  else if(pct>=60){label='HIGH CONFLUENCE';color='var(--green)';}
+  else if(pct>=40){label='MODERATE — SIZE DOWN';color='var(--amber)';}
+  else{label='LOW — WAIT';color='var(--red)';}
+  const sc=document.getElementById('conf-score'),lb=document.getElementById('conf-label'),bar=document.getElementById('conf-bar'),mx=document.getElementById('conf-max');
+  if(sc){sc.textContent=score;sc.style.color=color;}
+  if(lb){lb.textContent=label;lb.style.color=color;}
+  if(bar){bar.style.width=pct+'%';bar.style.background=color;}
+  if(mx) mx.textContent='/ '+cfMax+' pts';
+}
+updateConf();
+
+// ═══════════════════════════════════════════════
+// SESSION TIMERS
+// ═══════════════════════════════════════════════
+function updateTimers() {
+  const et=new Date(new Date().toLocaleString('en-US',{timeZone:'America/New_York'}));
+  const tot=et.getHours()*3600+et.getMinutes()*60+et.getSeconds();
+  [{id:'t-lo',target:3*3600},{id:'t-ny',target:9*3600+30*60},{id:'t-lc',target:12*3600},{id:'t-cc',target:13*3600+30*60}].forEach(s=>{
+    let diff=s.target-tot;
+    const el=document.getElementById(s.id);if(!el)return;
+    if(diff<0)diff+=86400;
+    if(diff<120){el.textContent='OPEN';el.style.color='var(--green)';}
+    else{const h=Math.floor(diff/3600),m=Math.floor((diff%3600)/60),sc=diff%60;
+      el.textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sc).padStart(2,'0');
+      el.style.color=diff<3600?'var(--amber)':'var(--text-dim)';}
+  });
+}
+setInterval(updateTimers,1000);
+updateTimers();
+
+// ═══════════════════════════════════════════════
+// ECONOMIC CALENDAR
+// ═══════════════════════════════════════════════
+const events=[
+  {day:'Mon',name:'ISM PMI',impact:'medium'},{day:'Wed',name:'FOMC Minutes',impact:'high'},
+  {day:'Thu',name:'Jobless Claims',impact:'medium'},{day:'Thu',name:'GDP',impact:'high'},
+  {day:'Fri',name:'NFP',impact:'high'},{day:'Fri',name:'COT Report',impact:'medium'},
+];
+const ec=document.getElementById('econ-cal');
+if(ec) ec.innerHTML=events.map(e=>`
+  <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:.5px solid var(--border);">
+    <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);width:24px;">${e.day}</span>
+    <span style="font-size:11px;color:var(--text);flex:1;">${e.name}</span>
+    <span style="font-family:'DM Mono',monospace;font-size:9px;padding:1px 6px;border-radius:2px;background:${e.impact==='high'?'rgba(240,79,79,.1)':'rgba(212,168,71,.1)'};color:${e.impact==='high'?'var(--red)':'var(--amber)'};">${e.impact}</span>
+  </div>`).join('');
+
+// ═══════════════════════════════════════════════
+// MARKET BRIEF
+// ═══════════════════════════════════════════════
+function buildMarketBrief() {
+  const el=document.getElementById('market-brief');
+  if(!el) return;
+  const gp=document.getElementById('tb-main-price')?document.getElementById('tb-main-price').textContent:'--';
+  const gc=document.getElementById('tb-main-chg')?document.getElementById('tb-main-chg').textContent:'--';
+  const dd=document.getElementById('dxy-signal')?document.getElementById('dxy-signal').textContent:'--';
+  const pcr=optionsData.pcr?optionsData.pcr.toFixed(2):'--';
+  const cw=optionsData.callWall?'$'+optionsData.callWall:'--';
+  const pw=optionsData.putWall?'$'+optionsData.putWall:'--';
+  const mp=optionsData.maxPain?'$'+optionsData.maxPain:'--';
+  const dl=optionsData.daysLeft?optionsData.daysLeft+' days to expiry':'--';
+  const pcrNum=parseFloat(pcr)||0;
+  const pcrBias=pcrNum>1?'bearish (more puts)':pcrNum<0.7?'bullish (more calls)':'neutral';
+  el.innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:7px;">
+      <div style="padding:8px 11px;background:var(--bg3);border-radius:6px;border-left:2px solid var(--gold);font-size:12px;line-height:1.7;"><span style="color:var(--gold);font-weight:600;">Price</span> — ${activeTicker.label} at <span style="color:var(--gold);">${gp}</span>, <span style="${gc.includes('-')?'color:var(--red)':'color:var(--green);'}">${gc}</span></div>
+      <div style="padding:8px 11px;background:var(--bg3);border-radius:6px;border-left:2px solid var(--blue);font-size:12px;line-height:1.7;"><span style="color:var(--blue);font-weight:600;">DXY</span> — ${dd}</div>
+      <div style="padding:8px 11px;background:var(--bg3);border-radius:6px;border-left:2px solid var(--purple);font-size:12px;line-height:1.7;"><span style="color:var(--purple);font-weight:600;">Options</span> — PCR <span style="color:var(--purple);">${pcr}</span> (${pcrBias}). Call wall <span style="color:var(--blue);">${cw}</span>. Put wall <span style="color:var(--red);">${pw}</span>. Max pain <span style="color:var(--amber);">${mp}</span>, ${dl}</div>
+      <div style="padding:8px 11px;background:var(--bg3);border-radius:6px;border-left:2px solid var(--green);font-size:12px;line-height:1.7;"><span style="color:var(--green);font-weight:600;">Plan</span> — Score 6+ confluence before entry. Best window <span style="color:var(--green);">8AM–12PM ET</span>.</div>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);margin-top:8px;text-align:right;">Updated ${new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}</div>`;
+}
+
+// ═══════════════════════════════════════════════
+// RISK CALCULATOR
+// ═══════════════════════════════════════════════
+function calcRisk() {
+  const acc=parseFloat(document.getElementById('r-account').value)||0;
+  const riskPct=parseFloat(document.getElementById('r-risk').value)||1;
+  const stop=parseFloat(document.getElementById('r-stop').value)||0;
+  const rr=parseFloat(document.getElementById('r-rr').value)||2;
+  if(!acc||!stop) return;
+  const maxRisk=acc*(riskPct/100);
+  const mgc=Math.floor(maxRisk/(stop*1));
+  const gc=Math.floor(maxRisk/(stop*10));
+  document.getElementById('r-maxrisk').textContent='$'+maxRisk.toLocaleString('en-US',{maximumFractionDigits:0});
+  document.getElementById('r-mgc').textContent=mgc>0?mgc:'< 1';
+  document.getElementById('r-gc').textContent=gc>0?gc:'< 1';
+  document.getElementById('r-target').textContent='$'+(maxRisk*rr).toLocaleString('en-US',{maximumFractionDigits:0});
+}
+
+// ═══════════════════════════════════════════════
+// TRADE JOURNAL
+// ═══════════════════════════════════════════════
+let trades=JSON.parse(localStorage.getItem('gfe_trades')||'[]');
+
+function addTrade() {
+  const dir=document.getElementById('tj-dir').value;
+  const entry=parseFloat(document.getElementById('tj-entry').value);
+  const exit=parseFloat(document.getElementById('tj-exit').value);
+  const size=parseFloat(document.getElementById('tj-size').value)||1;
+  const result=document.getElementById('tj-result').value;
+  const notes=document.getElementById('tj-notes').value;
+  if(!entry||!exit){alert('Enter entry and exit prices');return;}
+  const pts=dir==='LONG'?exit-entry:entry-exit;
+  const pnl=pts*size;
+  const date=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  trades.unshift({date,dir,entry,exit,size,result,notes,pnl,pts});
+  localStorage.setItem('gfe_trades',JSON.stringify(trades));
+  document.getElementById('tj-entry').value='';
+  document.getElementById('tj-exit').value='';
+  document.getElementById('tj-notes').value='';
+  renderJournal();
+  renderPerformance();
+}
+
+function deleteTrade(idx) {
+  trades.splice(idx,1);
+  localStorage.setItem('gfe_trades',JSON.stringify(trades));
+  renderJournal();
+  renderPerformance();
+}
+
+function renderJournal() {
+  const list=document.getElementById('tj-list');
+  const stats=document.getElementById('tj-stats');
+  if(!list) return;
+  if(!trades.length){
+    list.innerHTML='<div style="font-family:\'DM Mono\',monospace;font-size:12px;color:var(--text-dim);text-align:center;padding:20px;">No trades logged yet.</div>';
+    if(stats) stats.style.display='none';
+    return;
+  }
+  if(stats) stats.style.display='grid';
+  const wins=trades.filter(t=>t.result==='WIN');
+  const losses=trades.filter(t=>t.result==='LOSS');
+  const totalPnl=trades.reduce((a,t)=>a+t.pnl,0);
+  const winRate=trades.length?(wins.length/trades.length*100).toFixed(0):0;
+  const avgWin=wins.length?wins.reduce((a,t)=>a+t.pnl,0)/wins.length:0;
+  const avgLoss=losses.length?losses.reduce((a,t)=>a+t.pnl,0)/losses.length:0;
+  ['tj-total','tj-winrate','tj-pnl','tj-avgwin','tj-avgloss'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    if(id==='tj-total') el.textContent=trades.length;
+    if(id==='tj-winrate'){el.textContent=winRate+'%';el.style.color=parseFloat(winRate)>=50?'var(--green)':'var(--red)';}
+    if(id==='tj-pnl'){el.textContent=(totalPnl>=0?'+$':'-$')+Math.abs(totalPnl).toFixed(0);el.style.color=totalPnl>=0?'var(--green)':'var(--red)';}
+    if(id==='tj-avgwin') el.textContent=avgWin?'+$'+avgWin.toFixed(0):'--';
+    if(id==='tj-avgloss') el.textContent=avgLoss?'-$'+Math.abs(avgLoss).toFixed(0):'--';
+  });
+  list.innerHTML=trades.slice(0,15).map((t,i)=>`
+    <div class="trade-row">
+      <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);width:80px;flex-shrink:0;">${t.date}</span>
+      <span style="font-family:'DM Mono',monospace;font-size:10px;padding:2px 7px;border-radius:3px;background:${t.dir==='LONG'?'rgba(38,208,124,.1)':'rgba(240,79,79,.1)'};color:${t.dir==='LONG'?'var(--green)':'var(--red)'};">${t.dir}</span>
+      <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);">${t.entry}→${t.exit}</span>
+      <span style="flex:1;font-size:11px;color:var(--text-dim);">${t.notes?t.notes.substring(0,35)+'...':''}</span>
+      <span style="font-family:'DM Mono',monospace;font-size:12px;font-weight:600;color:${t.pnl>=0?'var(--green)':'var(--red)'};">${t.pnl>=0?'+':''}$${t.pnl.toFixed(0)}</span>
+      <span style="font-family:'DM Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;background:${t.result==='WIN'?'rgba(38,208,124,.1)':t.result==='LOSS'?'rgba(240,79,79,.1)':'rgba(212,168,71,.1)'};color:${t.result==='WIN'?'var(--green)':t.result==='LOSS'?'var(--red)':'var(--amber)'};">${t.result}</span>
+      <button onclick="deleteTrade(${i})" style="background:transparent;border:none;color:var(--text-dim);cursor:pointer;font-size:14px;padding:0 4px;flex-shrink:0;">×</button>
+    </div>`).join('');
+}
+
+function renderPerformance() {
+  const el=document.getElementById('perf-body');
+  const card=document.getElementById('perf-card');
+  if(!el) return;
+  if(!trades.length){if(card)card.style.display='none';return;}
+  if(card) card.style.display='block';
+  const wins=trades.filter(t=>t.result==='WIN');
+  const losses=trades.filter(t=>t.result==='LOSS');
+  const longs=trades.filter(t=>t.dir==='LONG');
+  const shorts=trades.filter(t=>t.dir==='SHORT');
+  const totalPnl=trades.reduce((a,t)=>a+t.pnl,0);
+  const winRate=(wins.length/trades.length*100).toFixed(1);
+  const avgWin=wins.length?wins.reduce((a,t)=>a+t.pnl,0)/wins.length:0;
+  const avgLoss=losses.length?Math.abs(losses.reduce((a,t)=>a+t.pnl,0)/losses.length):0;
+  const rr=avgLoss>0?(avgWin/avgLoss).toFixed(2):'--';
+  const pf=avgLoss>0&&losses.length?((wins.length*avgWin)/(losses.length*avgLoss)).toFixed(2):'--';
+  el.innerHTML=`
+    <div class="g4" style="margin-bottom:12px;">
+      <div class="stat-tile"><div class="stat-label">Win rate</div><div class="stat-val" style="color:${parseFloat(winRate)>=50?'var(--green)':'var(--red);'}font-size:20px;">${winRate}%</div></div>
+      <div class="stat-tile"><div class="stat-label">Avg R:R</div><div class="stat-val" style="color:var(--blue);font-size:20px;">1:${rr}</div></div>
+      <div class="stat-tile"><div class="stat-label">Profit factor</div><div class="stat-val" style="color:${parseFloat(pf)>=1?'var(--green)':'var(--red);'}font-size:20px;">${pf}</div></div>
+      <div class="stat-tile"><div class="stat-label">Total P&L</div><div class="stat-val" style="color:${totalPnl>=0?'var(--green)':'var(--red);'}font-size:20px;">${totalPnl>=0?'+':''}$${Math.abs(totalPnl).toFixed(0)}</div></div>
+    </div>
+    <div class="g3">
+      <div class="stat-tile"><div class="stat-label">Long vs Short</div>
+        <div style="font-size:12px;color:var(--text);margin-top:4px;">Longs: <span style="color:var(--green);font-family:'DM Mono',monospace;">${longs.length}</span></div>
+        <div style="font-size:12px;color:var(--text);margin-top:2px;">Shorts: <span style="color:var(--red);font-family:'DM Mono',monospace;">${shorts.length}</span></div>
+        <div style="font-size:12px;color:var(--text);margin-top:2px;">Long W/R: <span style="color:var(--gold);font-family:'DM Mono',monospace;">${longs.length?((longs.filter(t=>t.result==='WIN').length/longs.length*100).toFixed(0)+'%'):'--'}</span></div>
+      </div>
+      ${trades.length?`<div class="stat-tile"><div class="stat-label">Best trade</div><div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:700;color:var(--green);margin-top:4px;">+$${trades.reduce((a,t)=>t.pnl>a.pnl?t:a,trades[0]).pnl.toFixed(0)}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${trades.reduce((a,t)=>t.pnl>a.pnl?t:a,trades[0]).date}</div></div>`:''}
+      ${trades.length?`<div class="stat-tile"><div class="stat-label">Worst trade</div><div style="font-family:'DM Mono',monospace;font-size:16px;font-weight:700;color:var(--red);margin-top:4px;">-$${Math.abs(trades.reduce((a,t)=>t.pnl<a.pnl?t:a,trades[0]).pnl).toFixed(0)}</div><div style="font-size:11px;color:var(--text-dim);margin-top:2px;">${trades.reduce((a,t)=>t.pnl<a.pnl?t:a,trades[0]).date}</div></div>`:''}
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// FETCH ALL + INIT
+// ═══════════════════════════════════════════════
+async function fetchAll() {
+  await Promise.all([fetchMarket(), fetchOptions()]);
+}
+
+fetchAll();
+setInterval(fetchAll, 5*60*1000);
+renderJournal();
+renderPerformance();
+setTimeout(buildMarketBrief, 9000);
+setInterval(buildMarketBrief, 5*60*1000);
+</script>
+
+<script>
+// ═══════════════════════════════════════════════
+// BROKER CONNECTION SYSTEM
+// ═══════════════════════════════════════════════
+let brokerConnection = JSON.parse(localStorage.getItem('gfe_broker') || 'null');
+let brokerRefreshInterval = null;
+
+// Restore connection on load
+if (brokerConnection) {
+  setTimeout(() => restoreBrokerConnection(), 2000);
+}
+
+// ── TRADOVATE ────────────────────────────────
+async function connectTradovate() {
+  const username = document.getElementById('tv-username').value.trim();
+  const password = document.getElementById('tv-password').value;
+  const env      = document.getElementById('tv-env').value;
+
+  if (!username || !password) { alert('Enter your Tradovate username and password'); return; }
+
+  const btn = event.target;
+  btn.textContent = 'Connecting...';
+  btn.disabled = true;
+
+  try {
+    // Tradovate OAuth endpoint
+    const baseUrl = env === 'live'
+      ? 'https://live.tradovateapi.com/v1'
+      : 'https://demo.tradovateapi.com/v1';
+
+    const authRes = await fetch(baseUrl + '/auth/accesstokenrequest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: username,
+        password: password,
+        appId: 'EdgeTraderPro',
+        appVersion: '2.0',
+        cid: 0,
+        sec: ''
+      })
+    });
+
+    const authData = await authRes.json();
+
+    if (!authData.accessToken) {
+      throw new Error(authData.errorText || 'Authentication failed — check your credentials');
+    }
+
+    brokerConnection = {
+      type: 'tradovate',
+      label: 'Tradovate',
+      env,
+      token: authData.accessToken,
+      baseUrl,
+      username
+    };
+
+    localStorage.setItem('gfe_broker', JSON.stringify(brokerConnection));
+    onBrokerConnected();
+    await fetchBrokerAccount();
+
+  } catch(e) {
+    btn.textContent = 'Connect Tradovate';
+    btn.disabled = false;
+    alert('Connection failed: ' + e.message);
+  }
+}
+
+// ── ALPACA BROKER ────────────────────────────
+async function connectAlpaca() {
+  const key    = document.getElementById('alp-key').value.trim();
+  const secret = document.getElementById('alp-secret').value.trim();
+  const env    = document.getElementById('alp-env').value;
+
+  if (!key || !secret) { alert('Enter your Alpaca API key and secret'); return; }
+
+  const btn = event.target;
+  btn.textContent = 'Connecting...';
+  btn.disabled = true;
+
+  try {
+    const baseUrl = env === 'live'
+      ? 'https://api.alpaca.markets'
+      : 'https://paper-api.alpaca.markets';
+
+    // Test connection by fetching account
+    const r = await fetch(baseUrl + '/v2/account', {
+      headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret }
+    });
+
+    if (!r.ok) throw new Error('Invalid credentials — check your API key and secret');
+
+    const acct = await r.json();
+
+    brokerConnection = {
+      type: 'alpaca',
+      label: 'Alpaca Markets',
+      env,
+      key,
+      secret,
+      baseUrl,
+      accountId: acct.id
+    };
+
+    localStorage.setItem('gfe_broker', JSON.stringify(brokerConnection));
+    onBrokerConnected();
+    await fetchBrokerAccount();
+
+  } catch(e) {
+    btn.textContent = 'Connect Alpaca';
+    btn.disabled = false;
+    alert('Connection failed: ' + e.message);
+  }
+}
+
+// ── TASTYTRADE ───────────────────────────────
+async function connectTasty() {
+  const username = document.getElementById('tasty-user').value.trim();
+  const password = document.getElementById('tasty-pass').value;
+
+  if (!username || !password) { alert('Enter your Tastytrade username and password'); return; }
+
+  const btn = event.target;
+  btn.textContent = 'Connecting...';
+  btn.disabled = true;
+
+  try {
+    const authRes = await fetch('https://api.tastytrade.com/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ login: username, password: password })
+    });
+
+    const authData = await authRes.json();
+
+    if (!authData.data || !authData.data['session-token']) {
+      throw new Error(authData.error && authData.error.message ? authData.error.message : 'Authentication failed');
+    }
+
+    brokerConnection = {
+      type: 'tastytrade',
+      label: 'Tastytrade',
+      token: authData.data['session-token'],
+      username
+    };
+
+    // Get account number
+    const acctRes = await fetch('https://api.tastytrade.com/customers/me/accounts', {
+      headers: { 'Authorization': brokerConnection.token }
+    });
+    const acctData = await acctRes.json();
+    if (acctData.data && acctData.data.items && acctData.data.items.length) {
+      brokerConnection.accountNumber = acctData.data.items[0].account['account-number'];
+    }
+
+    localStorage.setItem('gfe_broker', JSON.stringify(brokerConnection));
+    onBrokerConnected();
+    await fetchBrokerAccount();
+
+  } catch(e) {
+    btn.textContent = 'Connect Tastytrade';
+    btn.disabled = false;
+    alert('Connection failed: ' + e.message);
+  }
+}
+
+// ── ON CONNECTED ─────────────────────────────
+function onBrokerConnected() {
+  // Update sidebar dot
+  const dot = document.getElementById('broker-dot');
+  if (dot) { dot.style.display = 'block'; }
+
+  // Update status on dashboard
+  const statusDot   = document.getElementById('broker-status-dot');
+  const statusLabel = document.getElementById('broker-status-label');
+  if (statusDot)   { statusDot.style.background = 'var(--green)'; statusDot.style.boxShadow = '0 0 5px var(--green)'; }
+  if (statusLabel) statusLabel.textContent = brokerConnection.label + ' — connected';
+
+  // Show connected state on broker page
+  ['tradovate-form','alpaca-broker-form','tasty-form'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.style.display = 'none';
+  });
+  const connEl = document.getElementById(brokerConnection.type === 'alpaca' ? 'alpaca-broker-connected' : brokerConnection.type+'-connected');
+  if (connEl) connEl.style.display = 'block';
+
+  // Show connected card
+  const card = document.getElementById('connected-broker-card');
+  if (card) card.style.display = 'block';
+
+  // Start auto refresh
+  if (brokerRefreshInterval) clearInterval(brokerRefreshInterval);
+  brokerRefreshInterval = setInterval(fetchBrokerAccount, 30 * 1000);
+}
+
+function restoreBrokerConnection() {
+  if (!brokerConnection) return;
+  onBrokerConnected();
+  fetchBrokerAccount();
+}
+
+function disconnectBroker() {
+  brokerConnection = null;
+  localStorage.removeItem('gfe_broker');
+  if (brokerRefreshInterval) clearInterval(brokerRefreshInterval);
+
+  // Reset UI
+  const dot = document.getElementById('broker-dot');
+  if (dot) dot.style.display = 'none';
+  const statusDot   = document.getElementById('broker-status-dot');
+  const statusLabel = document.getElementById('broker-status-label');
+  if (statusDot)   { statusDot.style.background = 'var(--text-dim)'; statusDot.style.boxShadow = 'none'; }
+  if (statusLabel) statusLabel.textContent = 'Broker — not connected';
+
+  ['tradovate-form','alpaca-broker-form','tasty-form'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.style.display = 'block';
+  });
+  ['tradovate-connected','alpaca-broker-connected','tasty-connected'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.style.display = 'none';
+  });
+
+  const card = document.getElementById('connected-broker-card');
+  if (card) card.style.display = 'none';
+
+  updateAccountPanel(null);
+}
+
+// ── FETCH ACCOUNT DATA ───────────────────────
+async function fetchBrokerAccount() {
+  if (!brokerConnection) return;
+  try {
+    let data = {};
+
+    if (brokerConnection.type === 'tradovate') {
+      const [acctRes, posRes] = await Promise.all([
+        fetch(brokerConnection.baseUrl + '/account/list', { headers: { 'Authorization': 'Bearer ' + brokerConnection.token } }),
+        fetch(brokerConnection.baseUrl + '/position/list', { headers: { 'Authorization': 'Bearer ' + brokerConnection.token } })
+      ]);
+      const accts = await acctRes.json();
+      const positions = await posRes.json();
+      const acct = Array.isArray(accts) ? accts[0] : accts;
+      data = {
+        balance:       acct ? (acct.balance || acct.totalCashValue || 0) : 0,
+        buyingPower:   acct ? (acct.marginBalance || acct.availableFunds || 0) : 0,
+        openPnl:       positions ? (Array.isArray(positions) ? positions.reduce((a,p)=>a+(p.openPl||0),0) : 0) : 0,
+        dayPnl:        acct ? (acct.realizePl || 0) : 0,
+        positions:     Array.isArray(positions) ? positions.filter(p=>p.netPos!==0) : []
+      };
+
+    } else if (brokerConnection.type === 'alpaca') {
+      const [acctRes, posRes] = await Promise.all([
+        fetch(brokerConnection.baseUrl + '/v2/account', { headers: { 'APCA-API-KEY-ID': brokerConnection.key, 'APCA-API-SECRET-KEY': brokerConnection.secret } }),
+        fetch(brokerConnection.baseUrl + '/v2/positions', { headers: { 'APCA-API-KEY-ID': brokerConnection.key, 'APCA-API-SECRET-KEY': brokerConnection.secret } })
+      ]);
+      const acct = await acctRes.json();
+      const positions = await posRes.json();
+      data = {
+        balance:     parseFloat(acct.equity || 0),
+        buyingPower: parseFloat(acct.buying_power || 0),
+        openPnl:     parseFloat(acct.unrealized_pl || 0),
+        dayPnl:      parseFloat(acct.equity || 0) - parseFloat(acct.last_equity || 0),
+        positions:   Array.isArray(positions) ? positions : []
+      };
+
+    } else if (brokerConnection.type === 'tastytrade') {
+      const acctRes = await fetch('https://api.tastytrade.com/accounts/'+brokerConnection.accountNumber+'/balances', {
+        headers: { 'Authorization': brokerConnection.token }
+      });
+      const posRes = await fetch('https://api.tastytrade.com/accounts/'+brokerConnection.accountNumber+'/positions', {
+        headers: { 'Authorization': brokerConnection.token }
+      });
+      const acctData = await acctRes.json();
+      const posData  = await posRes.json();
+      const b = acctData.data || {};
+      data = {
+        balance:     parseFloat(b['net-liquidating-value'] || 0),
+        buyingPower: parseFloat(b['derivative-buying-power'] || b['equity-buying-power'] || 0),
+        openPnl:     parseFloat(b['net-liquidating-value'] || 0) - parseFloat(b['cash-balance'] || 0),
+        dayPnl:      0,
+        positions:   posData.data ? (posData.data.items || []) : []
+      };
+    }
+
+    updateAccountPanel(data);
+
+  } catch(e) {
+    console.log('Broker fetch error:', e.message);
+  }
+}
+
+function updateAccountPanel(data) {
+  // Update stats on broker page
+  const fields = [
+    ['acc-balance',      data ? '$'+Math.abs(data.balance).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '--', data ? (data.balance>=0?'var(--gold)':'var(--red)') : 'var(--text)'],
+    ['acc-buying-power', data ? '$'+Math.abs(data.buyingPower).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '--', 'var(--text)'],
+    ['acc-open-pnl',     data ? (data.openPnl>=0?'+$':'-$')+Math.abs(data.openPnl).toFixed(2) : '--', data ? (data.openPnl>=0?'var(--green)':'var(--red)') : 'var(--text)'],
+    ['acc-day-pnl',      data ? (data.dayPnl>=0?'+$':'-$')+Math.abs(data.dayPnl).toFixed(2) : '--', data ? (data.dayPnl>=0?'var(--green)':'var(--red)') : 'var(--text)'],
+    ['acc-positions',    data ? (data.positions ? data.positions.length : 0) : '--', 'var(--text)'],
+  ];
+  fields.forEach(([id,val,color])=>{ const el=document.getElementById(id); if(el){el.textContent=val;el.style.color=color;} });
+
+  // Update dashboard account panel
+  const panel = document.getElementById('account-panel-body');
+  if (!panel) return;
+
+  if (!data) {
+    panel.innerHTML = `<div style="padding:12px;text-align:center;"><div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;line-height:1.5;">Connect your broker to see live account data alongside your charts</div><button onclick="showPage('broker')" class="btn-gold" style="font-size:10px;padding:5px 12px;">Connect Broker</button></div>`;
+    return;
+  }
+
+  const pnlColor = data.openPnl>=0?'var(--green)':'var(--red)';
+  const dayColor = data.dayPnl>=0?'var(--green)':'var(--red)';
+
+  panel.innerHTML = `
+    <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px;">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;margin-bottom:3px;">Balance</div>
+          <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:var(--gold);">$${Math.abs(data.balance).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0})}</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px;">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;margin-bottom:3px;">Buying Power</div>
+          <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:var(--text);">$${Math.abs(data.buyingPower).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0})}</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px;">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;margin-bottom:3px;">Open P&L</div>
+          <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:${pnlColor};">${data.openPnl>=0?'+':'-'}$${Math.abs(data.openPnl).toFixed(2)}</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:6px;padding:8px 10px;">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;margin-bottom:3px;">Day P&L</div>
+          <div style="font-family:'DM Mono',monospace;font-size:14px;font-weight:600;color:${dayColor};">${data.dayPnl>=0?'+':'-'}$${Math.abs(data.dayPnl).toFixed(2)}</div>
+        </div>
+      </div>
+      ${data.positions && data.positions.length > 0 ? `
+        <div style="border-top:.5px solid var(--border);padding-top:8px;">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);text-transform:uppercase;margin-bottom:6px;">Open Positions (${data.positions.length})</div>
+          ${data.positions.slice(0,4).map(p => {
+            const sym  = p.contractId || p.symbol || p.instrument_id || (p['underlying-symbol']) || '?';
+            const qty  = p.netPos || p.qty || p.quantity || (p['quantity-direction']==='Long'?p.quantity:-p.quantity) || 0;
+            const pnl  = p.openPl || parseFloat(p.unrealized_pl||0) || 0;
+            const color= pnl>=0?'var(--green)':'var(--red)';
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:.5px solid var(--border);">
+              <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text);">${sym}</span>
+              <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);">${qty>0?'+':''}${qty}</span>
+              <span style="font-family:'DM Mono',monospace;font-size:11px;color:${color};">${pnl>=0?'+':'-'}$${Math.abs(pnl).toFixed(2)}</span>
+            </div>`;
+          }).join('')}
+        </div>` : `<div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);text-align:center;padding:6px 0;">No open positions</div>`}
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);text-align:right;">Auto-refreshes every 30s · ${brokerConnection ? brokerConnection.label : ''}</div>
+    </div>`;
+}
+</script>
+</body>
+</html>
